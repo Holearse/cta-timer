@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CTA Timer" />
+  <meta name="theme-color" content="#030712" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.svg" />
+  <title>CTA Timer Pro</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&display=swap');
+
+    :root {
+      --bg: #030712;
+      --bg2: #0d1117;
+      --bg3: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #6b7280;
+      --dim: #374151;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* HEADER */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(3,7,18,0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(var(--safe-top) + 10px) 16px 10px;
+    }
+    .header-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .live-dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation: pulse 2s infinite; flex-shrink:0; }
+    .header h1 { font-size:17px; font-weight:600; color:#f9fafb; flex:1; }
+    .header-sub { font-size:9px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; }
+    .refresh-btn {
+      background: transparent;
+      border: 1px solid var(--dim);
+      color: var(--muted);
+      border-radius:6px;
+      padding:6px 10px;
+      font-size:12px;
+      font-family:inherit;
+      cursor:pointer;
+      transition:all 0.2s;
+    }
+    .refresh-btn:active { background:var(--bg3); }
+    .refresh-btn.loading { border-color:var(--blue); color:var(--blue); }
+
+    /* BREADTH BAR */
+    .breadth-section { padding:12px 16px; border-bottom:1px solid var(--border); }
+    .breadth-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
+    .stat-card { background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:8px 10px; }
+    .stat-label { font-size:7px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:3px; }
+    .stat-value { font-size:18px; font-weight:600; }
+    .stat-sub { font-size:8px; color:var(--muted); margin-top:1px; }
+    .bar-wrap { height:4px; background:var(--bg3); border-radius:2px; overflow:hidden; margin-bottom:4px; }
+    .bar-fill { height:100%; border-radius:2px; transition:width 1s ease; background:linear-gradient(90deg,var(--red),var(--amber) 50%,var(--green)); }
+    .bar-labels { display:flex; justify-content:space-between; font-size:8px; color:var(--dim); }
+
+    /* FILTERS */
+    .filters { padding:10px 16px; border-bottom:1px solid var(--border); overflow-x:auto; white-space:nowrap; scrollbar-width:none; }
+    .filters::-webkit-scrollbar { display:none; }
+    .filter-row { display:flex; gap:6px; margin-bottom:6px; }
+    .filter-btn {
+      padding:4px 10px; font-size:9px; letter-spacing:1px; text-transform:uppercase;
+      border-radius:4px; border:1px solid var(--border); background:transparent;
+      color:var(--muted); font-family:inherit; cursor:pointer; white-space:nowrap;
+      transition:all 0.2s;
+    }
+    .filter-btn.active { background:rgba(59,130,246,0.15); border-color:var(--blue); color:var(--blue); }
+    .filter-btn.cat-equity.active { border-color:#3b82f6; color:#3b82f6; background:rgba(59,130,246,0.1); }
+    .filter-btn.cat-intl.active { border-color:#8b5cf6; color:#8b5cf6; background:rgba(139,92,246,0.1); }
+    .filter-btn.cat-bonds.active { border-color:#10b981; color:#10b981; background:rgba(16,185,129,0.1); }
+    .filter-btn.cat-commodities.active { border-color:#f59e0b; color:#f59e0b; background:rgba(245,158,11,0.1); }
+    .filter-btn.cat-currencies.active { border-color:#f43f5e; color:#f43f5e; background:rgba(244,63,94,0.1); }
+
+    /* SORT ROW */
+    .sort-row { display:flex; gap:4px; padding:8px 16px; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
+    .sort-row::-webkit-scrollbar { display:none; }
+    .sort-btn {
+      padding:3px 8px; font-size:8px; letter-spacing:1px; text-transform:uppercase;
+      border-radius:3px; border:none; background:transparent; color:var(--dim);
+      font-family:inherit; cursor:pointer; white-space:nowrap; transition:all 0.2s;
+    }
+    .sort-btn.active { background:var(--bg3); color:var(--text); }
+    .sort-label { font-size:8px; color:var(--dim); padding:3px 4px; align-self:center; flex-shrink:0; }
+
+    /* ETF LIST */
+    .etf-list { padding:0 0 calc(var(--safe-bot) + 80px); }
+    .etf-row {
+      border-bottom:1px solid var(--border);
+      padding:12px 16px;
+      cursor:pointer;
+      transition:background 0.15s;
+      animation: fadeIn 0.3s ease both;
+    }
+    .etf-row:active { background:var(--bg3); }
+    .etf-row.expanded { background:var(--bg2); }
+
+    .etf-main { display:flex; align-items:center; gap:10px; }
+    .etf-ticker { font-size:14px; font-weight:600; min-width:44px; }
+    .etf-info { flex:1; overflow:hidden; }
+    .etf-name { font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .etf-cat-badge { font-size:7px; letter-spacing:1px; text-transform:uppercase; margin-top:1px; }
+    .etf-price-block { text-align:right; }
+    .etf-price { font-size:13px; font-weight:500; }
+    .etf-change { font-size:10px; }
+    .etf-signals { display:flex; gap:3px; align-items:center; margin-right:2px; }
+    .sig-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; transition:background 0.3s; }
+    .sig-dot.on { background:var(--green); box-shadow:0 0 4px var(--green); }
+    .sig-dot.off { background:var(--dim); }
+    .etf-score { text-align:center; min-width:44px; }
+    .score-bar { width:36px; height:4px; background:var(--bg3); border-radius:2px; overflow:hidden; margin:0 auto 2px; }
+    .score-fill { height:100%; border-radius:2px; transition:width 0.5s ease; }
+    .score-label { font-size:8px; }
+    .bias-badge {
+      font-size:8px; font-weight:700; letter-spacing:1px;
+      padding:2px 5px; border-radius:3px; min-width:44px; text-align:center;
+    }
+    .bias-bullplus { background:#14532d; color:var(--green); }
+    .bias-bull { background:#1a2e0f; color:#84cc16; }
+    .bias-neut { background:#1c1407; color:var(--amber); }
+    .bias-bear { background:#2d0e0e; color:var(--red); }
+
+    /* EXPANDED */
+    .etf-detail {
+      padding:12px 0 4px;
+      animation: fadeIn 0.2s ease;
+      display:none;
+    }
+    .etf-row.expanded .etf-detail { display:block; }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .detail-section { background:var(--bg3); border-radius:6px; padding:10px; }
+    .detail-title { font-size:8px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:8px; }
+    .sig-row { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+    .sig-check { width:14px; height:14px; border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:8px; flex-shrink:0; }
+    .sig-check.on { background:#14532d; color:var(--green); }
+    .sig-check.off { background:var(--border); color:var(--dim); }
+    .sig-text { font-size:9px; flex:1; }
+    .sig-val { font-size:9px; color:var(--muted); }
+    .level-row { display:flex; justify-content:space-between; margin-bottom:4px; font-size:9px; }
+    .level-label { color:var(--muted); }
+    .level-value { font-weight:500; }
+    .sparkline { width:100%; height:50px; }
+
+    /* ERROR / EMPTY */
+    .state-msg { text-align:center; padding:60px 20px; color:var(--muted); font-size:12px; }
+    .state-msg .icon { font-size:36px; margin-bottom:12px; }
+    .error-badge { background:#2d0e0e; border:1px solid #4b1c1c; color:#fca5a5; border-radius:6px; padding:10px 14px; margin:12px 16px; font-size:10px; line-height:1.6; }
+
+    /* BOTTOM NAV */
+    .bottom-nav {
+      position:fixed; bottom:0; left:0; right:0;
+      padding:10px 0 calc(var(--safe-bot) + 10px);
+      background:rgba(3,7,18,0.95);
+      backdrop-filter:blur(12px);
+      -webkit-backdrop-filter:blur(12px);
+      border-top:1px solid var(--border);
+      display:flex; gap:0;
+    }
+    .nav-tab {
+      flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+      padding:4px 0; cursor:pointer; border:none; background:transparent;
+      font-family:inherit; color:var(--muted); font-size:8px; letter-spacing:1px;
+      text-transform:uppercase; transition:color 0.2s;
+    }
+    .nav-tab.active { color:var(--blue); }
+    .nav-icon { font-size:18px; }
+
+    /* SETTINGS VIEW */
+    .settings-view { padding:16px; padding-bottom:calc(var(--safe-bot) + 90px); }
+    .settings-section { margin-bottom:20px; }
+    .settings-title { font-size:9px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+    .setting-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+    .setting-label { font-size:11px; color:var(--text); }
+    .setting-sub { font-size:9px; color:var(--muted); margin-top:2px; }
+    .toggle { position:relative; width:40px; height:22px; flex-shrink:0; }
+    .toggle input { opacity:0; width:0; height:0; position:absolute; }
+    .toggle-slider { position:absolute; inset:0; background:var(--dim); border-radius:11px; cursor:pointer; transition:0.2s; }
+    .toggle-slider::before { content:''; position:absolute; width:18px; height:18px; left:2px; top:2px; background:#fff; border-radius:50%; transition:0.2s; }
+    .toggle input:checked + .toggle-slider { background:var(--blue); }
+    .toggle input:checked + .toggle-slider::before { transform:translateX(18px); }
+    .proxy-input { width:100%; background:var(--bg2); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:8px 10px; font-family:inherit; font-size:11px; margin-top:6px; }
+    .proxy-input:focus { outline:none; border-color:var(--blue); }
+    .save-btn { width:100%; padding:12px; background:var(--blue); border:none; border-radius:8px; color:#fff; font-family:inherit; font-size:12px; font-weight:600; letter-spacing:1px; cursor:pointer; margin-top:10px; transition:opacity 0.2s; }
+    .save-btn:active { opacity:0.8; }
+    .info-box { background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:12px; font-size:10px; color:var(--muted); line-height:1.7; margin-top:10px; }
+    .info-box a { color:var(--blue); text-decoration:none; }
+
+    /* WATCHLIST VIEW */
+    .watchlist-view { padding:16px; padding-bottom:calc(var(--safe-bot) + 90px); }
+    .wl-empty { text-align:center; padding:60px 20px; color:var(--muted); font-size:11px; line-height:1.8; }
+
+    /* ANIMATIONS */
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .spinning { animation:spin 1s linear infinite; display:inline-block; }
+
+    /* TOAST */
+    .toast {
+      position:fixed; bottom:calc(var(--safe-bot) + 80px); left:50%; transform:translateX(-50%);
+      background:#1f2937; border:1px solid var(--border); color:var(--text);
+      padding:8px 16px; border-radius:20px; font-size:10px; z-index:999;
+      white-space:nowrap; opacity:0; transition:opacity 0.3s;
+      pointer-events:none;
+    }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div class="live-dot" id="liveDot"></div>
+    <h1>CTA Timer Pro</h1>
+    <span id="lastTime" style="font-size:9px;color:var(--muted);margin-right:4px;"></span>
+    <button class="refresh-btn" id="refreshBtn" onclick="runScreener()">↻</button>
+  </div>
+  <div class="header-sub">Trend-Following Signal Screener · Van Metre Method</div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div id="screenView">
+  <!-- BREADTH -->
+  <div class="breadth-section">
+    <div class="breadth-stats">
+      <div class="stat-card">
+        <div class="stat-label">Breadth</div>
+        <div class="stat-value" id="breadthPct" style="color:var(--green)">–</div>
+        <div class="stat-sub">bullish</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bull</div>
+        <div class="stat-value" id="bullCount" style="color:var(--green)">–</div>
+        <div class="stat-sub">≥3 signals</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bear</div>
+        <div class="stat-value" id="bearCount" style="color:var(--red)">–</div>
+        <div class="stat-sub">≤2 signals</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ETFs</div>
+        <div class="stat-value" id="etfCount" style="color:var(--blue)">–</div>
+        <div class="stat-sub">tracked</div>
+      </div>
+    </div>
+    <div class="bar-wrap"><div class="bar-fill" id="breadthBar" style="width:50%"></div></div>
+    <div class="bar-labels"><span>BEAR</span><span>NEUTRAL</span><span>BULL</span></div>
+  </div>
+
+  <!-- ERROR -->
+  <div id="errorBanner" style="display:none" class="error-badge"></div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <div class="filter-row" id="catFilters"></div>
+    <div class="filter-row" id="sigFilters"></div>
+  </div>
+
+  <!-- SORT -->
+  <div class="sort-row">
+    <span class="sort-label">SORT:</span>
+    <button class="sort-btn active" onclick="setSort('score',this)">COMPOSITE</button>
+    <button class="sort-btn" onclick="setSort('change',this)">1D CHG</button>
+    <button class="sort-btn" onclick="setSort('momentum',this)">3M MOM</button>
+    <button class="sort-btn" onclick="setSort('pct200',this)">% FROM 200</button>
+    <button class="sort-btn" onclick="setSort('ticker',this)">TICKER</button>
+  </div>
+
+  <!-- LIST -->
+  <div class="etf-list" id="etfList">
+    <div class="state-msg">
+      <div class="icon">📡</div>
+      <div>Loading market data…</div>
+    </div>
+  </div>
+</div>
+
+<!-- WATCHLIST VIEW -->
+<div id="watchlistView" style="display:none">
+  <div class="watchlist-view" id="watchlistContent"></div>
+</div>
+
+<!-- SETTINGS VIEW -->
+<div id="settingsView" style="display:none">
+  <div class="settings-view">
+    <div class="settings-section">
+      <div class="settings-title">Data Source</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Use Real Yahoo Finance Data</div>
+          <div class="setting-sub">Requires CORS proxy (see below)</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="useRealData" onchange="saveSettings()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">CORS Proxy URL</div>
+          <div class="setting-sub">Prefix for Yahoo Finance requests</div>
+        </div>
+      </div>
+      <select id="proxySelect" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:11px;margin-bottom:6px;" onchange="proxyChanged()">
+        <option value="https://corsproxy.io/?url=">corsproxy.io (free)</option>
+        <option value="https://api.allorigins.win/raw?url=">allorigins.win (free)</option>
+        <option value="custom">Custom proxy…</option>
+      </select>
+      <input class="proxy-input" type="text" id="proxyUrl" placeholder="https://your-proxy.com/?url=" style="display:none" />
+      <button class="save-btn" onclick="saveSettings()">Save & Refresh Data</button>
+      <div class="info-box">
+        <b>Why a CORS proxy?</b><br>
+        Yahoo Finance doesn't officially support an API, and browsers block direct cross-origin requests. A CORS proxy relays the request server-side. For production use, self-host a proxy or use <a href="https://rapidapi.com/apidojo/api/yahoo-finance1" target="_blank">RapidAPI's Yahoo Finance</a>.<br><br>
+        <b>Without a proxy:</b> The app uses simulated data for demonstration.
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Display</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Show Signal Details</div>
+          <div class="setting-sub">Expand signal breakdown on tap</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="showDetails" checked onchange="saveSettings()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">About</div>
+      <div class="info-box">
+        <b>CTA Timer Pro</b> replicates the trend-following signal methodology described in Steve Van Metre's CTA Timer Pro report.<br><br>
+        <b>Signals tracked:</b><br>
+        • Above 200-day SMA (primary CTA positioning)<br>
+        • Bravo9: 9 SMA rising + above EMA20 + above SMA180<br>
+        • Golden/Death Cross (50 vs 200 SMA)<br>
+        • 3-Month price momentum<br>
+        • Above 20-day SMA<br><br>
+        <b>NOT financial advice.</b> Educational purposes only.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="nav-tab active" id="tab-screen" onclick="showView('screen')">
+    <span class="nav-icon">📊</span>SCREENER
+  </button>
+  <button class="nav-tab" id="tab-watchlist" onclick="showView('watchlist')">
+    <span class="nav-icon">⭐</span>WATCHLIST
+  </button>
+  <button class="nav-tab" id="tab-settings" onclick="showView('settings')">
+    <span class="nav-icon">⚙️</span>SETTINGS
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== CONFIG ====================
+const ETF_UNIVERSE = [
+  { ticker:"SPY", name:"S&P 500 ETF", category:"US Equity" },
+  { ticker:"QQQ", name:"Nasdaq-100 ETF", category:"US Equity" },
+  { ticker:"IWM", name:"Russell 2000 ETF", category:"US Equity" },
+  { ticker:"DIA", name:"Dow Jones ETF", category:"US Equity" },
+  { ticker:"XLK", name:"Technology SPDR", category:"US Equity" },
+  { ticker:"XLE", name:"Energy SPDR", category:"US Equity" },
+  { ticker:"XLF", name:"Financials SPDR", category:"US Equity" },
+  { ticker:"XLV", name:"Health Care SPDR", category:"US Equity" },
+  { ticker:"XLI", name:"Industrials SPDR", category:"US Equity" },
+  { ticker:"XLU", name:"Utilities SPDR", category:"US Equity" },
+  { ticker:"EFA", name:"Intl Developed mkts", category:"International" },
+  { ticker:"EEM", name:"Emerging Markets", category:"International" },
+  { ticker:"FXI", name:"China Large Cap", category:"International" },
+  { ticker:"EWJ", name:"Japan MSCI", category:"International" },
+  { ticker:"EWG", name:"Germany MSCI", category:"International" },
+  { ticker:"TLT", name:"20yr+ Treasury Bond", category:"Bonds" },
+  { ticker:"IEF", name:"7-10yr Treasury Bond", category:"Bonds" },
+  { ticker:"SHY", name:"1-3yr Treasury Bond", category:"Bonds" },
+  { ticker:"HYG", name:"High Yield Corp Bond", category:"Bonds" },
+  { ticker:"LQD", name:"Investment Grade Corp", category:"Bonds" },
+  { ticker:"GLD", name:"Gold Trust", category:"Commodities" },
+  { ticker:"SLV", name:"Silver Trust", category:"Commodities" },
+  { ticker:"USO", name:"Crude Oil Fund", category:"Commodities" },
+  { ticker:"DBA", name:"Agriculture Fund", category:"Commodities" },
+  { ticker:"PDBC", name:"Broad Commodity", category:"Commodities" },
+  { ticker:"UUP", name:"US Dollar Index", category:"Currencies" },
+  { ticker:"FXE", name:"Euro Trust", category:"Currencies" },
+  { ticker:"FXY", name:"Japanese Yen Trust", category:"Currencies" },
+  { ticker:"FXB", name:"British Pound Trust", category:"Currencies" },
+];
+
+const CAT_COLORS = {
+  "US Equity":"#3b82f6","International":"#8b5cf6",
+  "Bonds":"#10b981","Commodities":"#f59e0b","Currencies":"#f43f5e"
+};
+const CAT_CLASS = {
+  "US Equity":"cat-equity","International":"cat-intl",
+  "Bonds":"cat-bonds","Commodities":"cat-commodities","Currencies":"cat-currencies"
+};
+
+// ==================== STATE ====================
+let allData = [];
+let filterCat = "All";
+let filterSig = "All";
+let sortKey = "score";
+let expandedTicker = null;
+let watchlist = JSON.parse(localStorage.getItem("ctawl") || "[]");
+let settings = JSON.parse(localStorage.getItem("ctasettings") || '{"useRealData":false,"proxy":"https://corsproxy.io/?url=","showDetails":true}');
+
+// ==================== SETTINGS ====================
+function loadSettingsUI() {
+  document.getElementById("useRealData").checked = settings.useRealData;
+  document.getElementById("showDetails").checked = settings.showDetails !== false;
+  const known = ["https://corsproxy.io/?url=","https://api.allorigins.win/raw?url="];
+  if (known.includes(settings.proxy)) {
+    document.getElementById("proxySelect").value = settings.proxy;
+  } else {
+    document.getElementById("proxySelect").value = "custom";
+    document.getElementById("proxyUrl").style.display = "block";
+    document.getElementById("proxyUrl").value = settings.proxy;
+  }
+}
+function proxyChanged() {
+  const val = document.getElementById("proxySelect").value;
+  document.getElementById("proxyUrl").style.display = val === "custom" ? "block" : "none";
+}
+function saveSettings() {
+  const proxyVal = document.getElementById("proxySelect").value;
+  settings = {
+    useRealData: document.getElementById("useRealData").checked,
+    proxy: proxyVal === "custom" ? document.getElementById("proxyUrl").value : proxyVal,
+    showDetails: document.getElementById("showDetails").checked,
+  };
+  localStorage.setItem("ctasettings", JSON.stringify(settings));
+  showToast("Settings saved");
+  if (settings.useRealData) runScreener();
+}
+
+// ==================== YAHOO FINANCE ====================
+async function fetchYahooHistory(ticker) {
+  const proxy = settings.proxy;
+  const now = Math.floor(Date.now() / 1000);
+  const oneYearAgo = now - 365 * 24 * 3600;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&period1=${oneYearAgo}&period2=${now}&range=1y`;
+  const resp = await fetch(proxy + encodeURIComponent(url), { signal: AbortSignal.timeout(8000) });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const json = await resp.json();
+  const closes = json?.chart?.result?.[0]?.indicators?.quote?.[0]?.close;
+  if (!closes || closes.length < 20) throw new Error("Insufficient data");
+  return closes.filter(v => v !== null && v !== undefined);
+}
+
+async function fetchAllReal() {
+  const results = [];
+  const errors = [];
+  // Batch in groups of 5 to avoid rate limiting
+  for (let i = 0; i < ETF_UNIVERSE.length; i += 5) {
+    const batch = ETF_UNIVERSE.slice(i, i + 5);
+    const settled = await Promise.allSettled(batch.map(e => fetchYahooHistory(e.ticker)));
+    settled.forEach((res, j) => {
+      const etf = batch[j];
+      if (res.status === "fulfilled") {
+        const sigs = calcSignals(etf.ticker, res.value);
+        results.push({ ...etf, ...sigs, history: res.value.slice(-50) });
+      } else {
+        errors.push(etf.ticker);
+        // Fallback to sim
+        const sim = generateSimHistory(etf.ticker);
+        const sigs = calcSignals(etf.ticker, sim);
+        results.push({ ...etf, ...sigs, history: sim.slice(-50), simulated: true });
+      }
+    });
+    await new Promise(r => setTimeout(r, 300)); // rate limit pause
+  }
+  return { results, errors };
+}
+
+// ==================== SIMULATED DATA ====================
+function seedRand(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+  return h;
+}
+function generateSimHistory(ticker, days=252) {
+  let seed = seedRand(ticker + "v2");
+  const lcg = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const drift = ticker==="TLT"||ticker==="IEF" ? -0.0002 : ticker==="GLD"||ticker==="SLV" ? 0.0003 : 0.00015;
+  let price = 50 + lcg() * 200;
+  const h = [];
+  for (let i=0; i<days; i++) { price = price*(1+(drift+(lcg()-0.5)*0.025)); h.push(price); }
+  return h;
+}
+
+// ==================== SIGNAL MATH ====================
+function sma(arr, n) {
+  if (arr.length < n) return null;
+  const s = arr.slice(-n); return s.reduce((a,b)=>a+b,0)/n;
+}
+function ema(arr, n) {
+  if (arr.length < n) return null;
+  const k = 2/(n+1); let e = arr.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  for (let i=n; i<arr.length; i++) e = arr[i]*k+e*(1-k);
+  return e;
+}
+function calcSignals(ticker, history) {
+  const price = history[history.length-1];
+  const prev = history[history.length-2] || price;
+  const sma200=sma(history,200), sma50=sma(history,50), sma20=sma(history,20);
+  const sma9=sma(history,9), prevSma9=sma(history.slice(0,-1),9);
+  const ema20=ema(history,20), sma180=sma(history,180);
+  const p3m = history[history.length-63] || history[0];
+
+  const above200 = sma200!==null && price>sma200;
+  const bravo9 = sma9!==null&&prevSma9!==null&&ema20!==null&&sma180!==null
+    && price>sma9 && sma9>prevSma9 && sma9>ema20 && ema20>sma180;
+  const goldenCross = sma50!==null&&sma200!==null && sma50>sma200;
+  const mom3m = (price-p3m)/p3m;
+  const momentumPos = mom3m>0;
+  const above20 = sma20!==null && price>sma20;
+
+  const bullishCount = [above200,bravo9,goldenCross,momentumPos,above20].filter(Boolean).length;
+  return {
+    price, prevPrice:prev,
+    sma9, sma20, sma50, sma200, ema20, sma180,
+    above200, bravo9, goldenCross, momentumPos, above20,
+    bullishCount, score: bullishCount/5,
+    pctFrom200: sma200 ? ((price-sma200)/sma200)*100 : 0,
+    change: ((price-prev)/prev)*100,
+    momentum3m: mom3m*100,
+  };
+}
+
+// ==================== SCREENER ====================
+async function runScreener() {
+  const btn = document.getElementById("refreshBtn");
+  btn.innerHTML = '<span class="spinning">↻</span>';
+  btn.classList.add("loading");
+  document.getElementById("errorBanner").style.display = "none";
+  document.getElementById("liveDot").style.background = "var(--amber)";
+
+  try {
+    let results, errors=[];
+    if (settings.useRealData) {
+      const r = await fetchAllReal();
+      results = r.results; errors = r.errors;
+      if (errors.length > 0) {
+        document.getElementById("errorBanner").style.display = "block";
+        document.getElementById("errorBanner").textContent =
+          `⚠ Failed to fetch: ${errors.join(", ")} — using simulated data for these. Check your proxy settings.`;
+      }
+    } else {
+      results = ETF_UNIVERSE.map(e => {
+        const h = generateSimHistory(e.ticker + Date.now().toString().slice(-5));
+        return { ...e, ...calcSignals(e.ticker, h), history:h.slice(-50), simulated:true };
+      });
+    }
+    allData = results;
+    updateBreadth();
+    renderList();
+    renderWatchlist();
+    document.getElementById("lastTime").textContent =
+      new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+    document.getElementById("liveDot").style.background = "var(--green)";
+    document.getElementById("liveDot").style.animation = "pulse 2s infinite";
+  } catch(e) {
+    document.getElementById("errorBanner").style.display = "block";
+    document.getElementById("errorBanner").textContent = "⚠ Error: " + e.message;
+    document.getElementById("liveDot").style.background = "var(--red)";
+    document.getElementById("liveDot").style.animation = "none";
+  }
+
+  btn.innerHTML = "↻";
+  btn.classList.remove("loading");
+}
+
+// ==================== BREADTH ====================
+function updateBreadth() {
+  const bull = allData.filter(d=>d.bullishCount>=3).length;
+  const bear = allData.filter(d=>d.bullishCount<=2).length;
+  const pct = allData.length ? (bull/allData.length*100) : 50;
+  const color = pct>60?"var(--green)":pct>40?"var(--amber)":"var(--red)";
+  document.getElementById("breadthPct").textContent = pct.toFixed(0)+"%";
+  document.getElementById("breadthPct").style.color = color;
+  document.getElementById("bullCount").textContent = bull;
+  document.getElementById("bearCount").textContent = bear;
+  document.getElementById("etfCount").textContent = allData.length;
+  document.getElementById("breadthBar").style.width = pct+"%";
+}
+
+// ==================== FILTERS ====================
+function buildFilters() {
+  const cats = ["All",...new Set(ETF_UNIVERSE.map(e=>e.category))];
+  const catDiv = document.getElementById("catFilters");
+  catDiv.innerHTML = cats.map(c=>`
+    <button class="filter-btn ${CAT_CLASS[c]||''} ${c==="All"?"active":""}"
+      onclick="setCat('${c}',this)">${c==="International"?"INTL":c.toUpperCase().replace(" EQUITY","EQ")}</button>
+  `).join("");
+
+  const sigs = ["All","Strong Bull","Bull","Bear","Strong Bear"];
+  document.getElementById("sigFilters").innerHTML = sigs.map(s=>`
+    <button class="filter-btn ${s==="All"?"active":""}" onclick="setSig('${s}',this)">${s.toUpperCase()}</button>
+  `).join("");
+}
+function setCat(cat, el) {
+  filterCat=cat;
+  document.querySelectorAll("#catFilters .filter-btn").forEach(b=>b.classList.remove("active"));
+  el.classList.add("active"); renderList();
+}
+function setSig(sig, el) {
+  filterSig=sig;
+  document.querySelectorAll("#sigFilters .filter-btn").forEach(b=>b.classList.remove("active"));
+  el.classList.add("active"); renderList();
+}
+function setSort(key, el) {
+  sortKey=key;
+  document.querySelectorAll(".sort-btn").forEach(b=>b.classList.remove("active"));
+  el.classList.add("active"); renderList();
+}
+
+// ==================== RENDER LIST ====================
+function getFiltered() {
+  return allData
+    .filter(d=> filterCat==="All"||d.category===filterCat)
+    .filter(d=>{
+      if(filterSig==="All") return true;
+      if(filterSig==="Strong Bull") return d.bullishCount>=4;
+      if(filterSig==="Bull") return d.bullishCount>=3;
+      if(filterSig==="Bear") return d.bullishCount<=2;
+      if(filterSig==="Strong Bear") return d.bullishCount<=1;
+      return true;
+    })
+    .sort((a,b)=>{
+      if(sortKey==="score") return b.score-a.score;
+      if(sortKey==="change") return b.change-a.change;
+      if(sortKey==="momentum") return b.momentum3m-a.momentum3m;
+      if(sortKey==="pct200") return b.pctFrom200-a.pctFrom200;
+      if(sortKey==="ticker") return a.ticker.localeCompare(b.ticker);
+      return 0;
+    });
+}
+
+function scoreColor(score) {
+  if(score>=0.8) return "var(--green)";
+  if(score>=0.6) return "#84cc16";
+  if(score>=0.4) return "var(--amber)";
+  return "var(--red)";
+}
+function biasClass(n) {
+  return n>=4?"bias-bullplus":n>=3?"bias-bull":n>=2?"bias-neut":"bias-bear";
+}
+function biasLabel(n) {
+  return n>=4?"BULL+":n>=3?"BULL":n>=2?"NEUT":"BEAR";
+}
+function inWatchlist(ticker) { return watchlist.includes(ticker); }
+
+function renderList() {
+  const filtered = getFiltered();
+  const list = document.getElementById("etfList");
+  if(!filtered.length) {
+    list.innerHTML=`<div class="state-msg"><div class="icon">🔍</div><div>No ETFs match filters</div></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map((d,i)=>`
+    <div class="etf-row ${expandedTicker===d.ticker?"expanded":""}"
+      id="row-${d.ticker}"
+      onclick="toggleExpand('${d.ticker}')"
+      style="animation-delay:${i*0.03}s">
+      <div class="etf-main">
+        <div class="etf-ticker" style="color:${CAT_COLORS[d.category]}">${d.ticker}${d.simulated?'<sup style="font-size:7px;color:var(--dim)">~</sup>':""}</div>
+        <div class="etf-info">
+          <div class="etf-name">${d.name}</div>
+          <div class="etf-cat-badge" style="color:${CAT_COLORS[d.category]}">${d.category}</div>
+        </div>
+        <div class="etf-signals">
+          <span class="sig-dot ${d.above200?"on":"off"}" title="200 SMA"></span>
+          <span class="sig-dot ${d.bravo9?"on":"off"}" title="Bravo9"></span>
+          <span class="sig-dot ${d.goldenCross?"on":"off"}" title="50/200 Cross"></span>
+          <span class="sig-dot ${d.momentumPos?"on":"off"}" title="3M Mom"></span>
+          <span class="sig-dot ${d.above20?"on":"off"}" title="20 SMA"></span>
+        </div>
+        <div class="etf-score">
+          <div class="score-bar"><div class="score-fill" style="width:${d.score*100}%;background:${scoreColor(d.score)}"></div></div>
+          <div class="score-label" style="color:${scoreColor(d.score)}">${d.bullishCount}/5</div>
+        </div>
+        <div class="bias-badge ${biasClass(d.bullishCount)}">${biasLabel(d.bullishCount)}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:4px;padding-left:2px;">
+        <span style="font-size:12px;color:var(--text)">$${d.price?.toFixed(2)}</span>
+        <span style="font-size:10px;color:${d.change>=0?"var(--green)":"var(--red)"}">${d.change>=0?"+":""}${d.change?.toFixed(2)}%</span>
+        <span style="font-size:10px;color:var(--muted)">3M: <span style="color:${d.momentum3m>=0?"var(--green)":"var(--red)"}">${d.momentum3m>=0?"+":""}${d.momentum3m?.toFixed(1)}%</span></span>
+        <span style="font-size:10px;color:var(--muted);margin-left:auto">${d.pctFrom200>=0?"+":""}${d.pctFrom200?.toFixed(1)}% vs 200d</span>
+        <span onclick="event.stopPropagation();toggleWatchlist('${d.ticker}')" style="font-size:14px;padding:2px 4px;cursor:pointer;">
+          ${inWatchlist(d.ticker)?"⭐":"☆"}
+        </span>
+      </div>
+      <div class="etf-detail">
+        ${detailHTML(d)}
+      </div>
+    </div>
+  `).join("");
+}
+
+function detailHTML(d) {
+  const sigs = [
+    { label:"Above 200-day SMA", active:d.above200, val:d.sma200?.toFixed(2) },
+    { label:"Bravo9 (9/EMA20/180)", active:d.bravo9, val:d.sma9?.toFixed(2) },
+    { label:"Golden/Death Cross", active:d.goldenCross, val:d.sma50?.toFixed(2) },
+    { label:"3-Month Momentum", active:d.momentumPos, val:(d.momentum3m?.toFixed(1)+"%") },
+    { label:"Above 20-day SMA", active:d.above20, val:d.sma20?.toFixed(2) },
+  ];
+  const levels = [
+    { label:"Price", val:"$"+d.price?.toFixed(2), color:d.above200?"var(--green)":"var(--red)" },
+    { label:"200 SMA", val:"$"+d.sma200?.toFixed(2) },
+    { label:"50 SMA", val:"$"+d.sma50?.toFixed(2) },
+    { label:"20 SMA", val:"$"+d.sma20?.toFixed(2) },
+    { label:"9 SMA", val:"$"+d.sma9?.toFixed(2) },
+    { label:"% from 200", val:(d.pctFrom200>=0?"+":"")+d.pctFrom200?.toFixed(2)+"%", color:d.pctFrom200>=0?"var(--green)":"var(--red)" },
+  ];
+  const sparkSVG = sparkline(d.history||[]);
+  return `
+    <div class="detail-grid">
+      <div class="detail-section">
+        <div class="detail-title">Signal Breakdown</div>
+        ${sigs.map(s=>`
+          <div class="sig-row">
+            <div class="sig-check ${s.active?"on":"off"}">${s.active?"✓":"✗"}</div>
+            <div class="sig-text" style="color:${s.active?"#d1fae5":"var(--dim)"}">${s.label}</div>
+            <div class="sig-val">${s.val||""}</div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="detail-section">
+          <div class="detail-title">Key Levels</div>
+          ${levels.map(l=>`
+            <div class="level-row">
+              <span class="level-label">${l.label}</span>
+              <span class="level-value" style="color:${l.color||"var(--text)"}">${l.val}</span>
+            </div>
+          `).join("")}
+        </div>
+        <div class="detail-section">
+          <div class="detail-title">50-Day Trend</div>
+          ${sparkSVG}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function sparkline(history) {
+  if(!history||history.length<2) return '<div style="color:var(--dim);font-size:9px">No data</div>';
+  const mn=Math.min(...history), mx=Math.max(...history), range=mx-mn||1;
+  const w=200, h=50;
+  const pts = history.map((p,i)=>`${(i/(history.length-1))*w},${h-((p-mn)/range)*(h-4)-2}`).join(" ");
+  const isUp = history[history.length-1]>history[0];
+  const col = isUp?"var(--green)":"var(--red)";
+  const lastX=(w).toFixed(1), lastY=(h-((history[history.length-1]-mn)/range)*(h-4)-2).toFixed(1);
+  return `<svg viewBox="0 0 ${w} ${h}" class="sparkline" xmlns="http://www.w3.org/2000/svg">
+    <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="${lastX}" cy="${lastY}" r="2.5" fill="${col}"/>
+  </svg>`;
+}
+
+function toggleExpand(ticker) {
+  if(!settings.showDetails) return;
+  expandedTicker = expandedTicker===ticker ? null : ticker;
+  renderList();
+}
+
+// ==================== WATCHLIST ====================
+function toggleWatchlist(ticker) {
+  if(watchlist.includes(ticker)) {
+    watchlist = watchlist.filter(t=>t!==ticker);
+    showToast(`${ticker} removed from watchlist`);
+  } else {
+    watchlist.push(ticker);
+    showToast(`${ticker} added to watchlist ⭐`);
+  }
+  localStorage.setItem("ctawl", JSON.stringify(watchlist));
+  renderList();
+  renderWatchlist();
+}
+function renderWatchlist() {
+  const el = document.getElementById("watchlistContent");
+  if(!watchlist.length) {
+    el.innerHTML=`<div class="wl-empty">⭐ No ETFs in watchlist yet.<br>Tap ☆ on any ETF in the screener<br>to add it here.</div>`;
+    return;
+  }
+  const wlData = allData.filter(d=>watchlist.includes(d.ticker));
+  if(!wlData.length) {
+    el.innerHTML=`<div class="wl-empty">Run the screener first to load data.</div>`;
+    return;
+  }
+  el.innerHTML = `<div style="font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;">${wlData.length} ETF${wlData.length!==1?"s":""} WATCHED</div>`;
+  wlData.forEach(d=>{
+    const div=document.createElement("div");
+    div.innerHTML=`
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="font-size:15px;font-weight:600;color:${CAT_COLORS[d.category]}">${d.ticker}</span>
+          <span style="flex:1;font-size:10px;color:var(--muted)">${d.name}</span>
+          <span class="bias-badge ${biasClass(d.bullishCount)}" style="font-size:8px">${biasLabel(d.bullishCount)}</span>
+          <span onclick="toggleWatchlist('${d.ticker}')" style="cursor:pointer;font-size:14px;">⭐</span>
+        </div>
+        <div style="display:flex;gap:12px;font-size:11px;margin-bottom:8px;">
+          <span style="color:var(--text)">$${d.price?.toFixed(2)}</span>
+          <span style="color:${d.change>=0?"var(--green)":"var(--red)"}">${d.change>=0?"+":""}${d.change?.toFixed(2)}%</span>
+          <span style="color:var(--muted)">${d.pctFrom200>=0?"+":""}${d.pctFrom200?.toFixed(1)}% vs 200d</span>
+        </div>
+        <div style="display:flex;gap:4px;margin-bottom:8px;">
+          ${["200SMA","Bravo9","50/200","3M","20SMA"].map((lbl,i)=>{
+            const on=[d.above200,d.bravo9,d.goldenCross,d.momentumPos,d.above20][i];
+            return `<span style="font-size:7px;padding:2px 5px;border-radius:3px;border:1px solid ${on?"var(--green)":"var(--dim)"};color:${on?"var(--green)":"var(--dim)"};">${lbl}</span>`;
+          }).join("")}
+        </div>
+        ${sparkline(d.history||[])}
+      </div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+// ==================== VIEWS ====================
+function showView(name) {
+  ["screen","watchlist","settings"].forEach(v=>{
+    document.getElementById(v+"View").style.display=v===name?(v==="screen"?"block":"block"):"none";
+    document.getElementById("tab-"+v).classList.toggle("active",v===name);
+  });
+  if(name==="watchlist") renderWatchlist();
+}
+// Fix screenView display
+document.getElementById("screenView").style.display="block";
+
+// ==================== TOAST ====================
+let toastTimer;
+function showToast(msg) {
+  const t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+// ==================== INIT ====================
+buildFilters();
+loadSettingsUI();
+runScreener();
+
+// Register service worker for PWA
+if("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
